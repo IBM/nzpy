@@ -1,7 +1,7 @@
 import base64
 import ssl
 from getpass import getuser
-from hashlib import md5
+from hashlib import pbkdf2_hmac
 from hashlib import sha256
 from os import getpid, path
 from platform import system
@@ -578,23 +578,8 @@ class Handshake():
             _flush()
 
         if areq == AUTH_REQ_MD5:
-            self.log.info("Password type is MD5")
-            salt = _read(2)
-            self.log.debug("Salt =%s", salt)
-            if password is None:
-                raise core.InterfaceError(
-                    "server requesting MD5 password authentication, "
-                    "but no password was provided")
-            md5encoded = md5(salt+password)
-            md5pwd = base64.standard_b64encode(md5encoded.digest())
-            pwd = md5pwd.rstrip(b"=")
-            self.log.debug("md5 encrypted password is =%s", pwd)
-
-            # Int32 - Message length including self.
-            # String - The password.  Password may be encrypted.
-            _write(core.i_pack(len(pwd + core.NULL_BYTE) + 4))
-            _write(pwd + core.NULL_BYTE)
-            _flush()
+            self.log.warning("Insecure MD5 password authentication requested")
+            raise core.InterfaceError("server requested insecure MD5 password authentication, which is not supported")
 
         if areq == AUTH_REQ_SHA256:
             self.log.info("Password type is SSH")
@@ -604,8 +589,8 @@ class Handshake():
                 raise core.InterfaceError("server requesting MD5 password "
                                      "authentication, but no password "
                                      "was provided")
-            sha256encoded = sha256(salt+password)
-            sha256pwd = base64.standard_b64encode(sha256encoded.digest())
+            derived = pbkdf2_hmac('sha256', password, salt, 100000)
+            sha256pwd = base64.standard_b64encode(derived)
             pwd = sha256pwd.rstrip(b"=")
             self.log.debug("sha256 encrypted password is =%s", pwd)
 
