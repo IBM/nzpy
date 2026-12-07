@@ -2,6 +2,7 @@ import base64
 import ssl
 from getpass import getuser
 from hashlib import md5
+from hashlib import pbkdf2_hmac
 from hashlib import sha256
 from os import getpid, path
 from platform import system
@@ -604,8 +605,9 @@ class Handshake():
                 raise core.InterfaceError("server requesting MD5 password "
                                      "authentication, but no password "
                                      "was provided")
-            sha256encoded = sha256(salt+password)
-            sha256pwd = base64.standard_b64encode(sha256encoded.digest())
+            # sha256encoded = sha256(salt+password)
+            derived = pbkdf2_hmac('sha256', password, salt, 100000)
+            sha256pwd = base64.standard_b64encode(derived)
             pwd = sha256pwd.rstrip(b"=")
             self.log.debug("sha256 encrypted password is =%s", pwd)
 
